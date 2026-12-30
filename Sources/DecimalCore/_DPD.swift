@@ -1,5 +1,6 @@
+@usableFromInline
 @frozen
-public enum _DPD { }
+internal enum _DPD { }
 
 @available(anyAppleOS 26.0, *)
 extension _DPD {
@@ -54,8 +55,9 @@ extension _DPD {
     0b000_110_1110 /* 100d_100h_100m */,
   ]
 
+  @inlinable
   @inline(always)
-  public static func decode(_ declet: UInt16) -> UInt16 {
+  internal static func decode(_ declet: UInt16) -> UInt16 {
     precondition(declet < 1024)
 
     // We'll refer to the bits of the encoded value as follows:
@@ -77,7 +79,7 @@ extension _DPD {
   }
 
   @inlinable
-  public static func decode(_ significand: UInt128) -> UInt128 {
+  internal static func decode(_ significand: UInt128) -> UInt128 {
     precondition(significand < (10 &<< 110))
 
     // We'll refer to declets as follows:
@@ -140,8 +142,9 @@ extension _DPD {
     return UInt128(high) &* 1_000_000_000_000_000_000 &+ UInt128(low)
   }
 
+  @inlinable
   @inline(always)
-  public static func encode(_ integer: UInt16) -> UInt16 {
+  internal static func encode(_ integer: UInt16) -> UInt16 {
     precondition(integer < 1000)
 
     let (hnds, remainder) = integer.quotientAndRemainder(dividingBy: 100)
@@ -171,7 +174,7 @@ extension _DPD {
   }
 
   @inlinable
-  public static func encode(_ significand: UInt128) -> UInt128 {
+  internal static func encode(_ significand: UInt128) -> UInt128 {
     precondition(significand <= 9_999_999_999_999_999_999_999_999_999_999_999)
 
     // We'll refer to groups of digits as follows:
