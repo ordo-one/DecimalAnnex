@@ -1007,6 +1007,37 @@ struct DecimalCoreTests {
     #expect(Decimal128.nan.hasSameQuantum(as: x))
   }
 
+  // Swift 6.4 can pass 128-bit integers incorrectly to `async` functions, in
+  // registers that depend on the platform and on the stack. Each function uses
+  // all of its arguments so that none is optimized away.
+  @Test
+  @available(anyAppleOS 26.0, *)
+  func testAsyncArguments() async {
+    @inline(never)
+    func second(_ a: Int, _ x: Decimal128) async -> Decimal128? {
+      a == 1 ? x : nil
+    }
+    @inline(never)
+    func seventh(
+      _ a: Int, _ b: Int, _ c: Int, _ d: Int, _ e: Int, _ f: Int,
+      _ x: Decimal128
+    ) async -> Decimal128? {
+      [a, b, c, d, e, f] == [1, 2, 3, 4, 5, 6] ? x : nil
+    }
+    @inline(never)
+    func onStack(
+      _ a: String, _ b: String, _ c: String, _ d: Int, _ x: Decimal128,
+      _ e: Int
+    ) async -> Decimal128? {
+      [a, b, c] == ["a", "b", "c"] && [d, e] == [4, 5] ? x : nil
+    }
+
+    let x = Decimal128("-1234567890123456789012345678.901234")!
+    #expect(await second(1, x) == x)
+    #expect(await seventh(1, 2, 3, 4, 5, 6, x) == x)
+    #expect(await onStack("a", "b", "c", 4, x, 5) == x)
+  }
+
   @Test
   @available(anyAppleOS 26.0, *)
   func testReadme() {

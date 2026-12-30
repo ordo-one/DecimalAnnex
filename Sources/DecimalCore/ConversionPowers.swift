@@ -18,7 +18,6 @@
 // `(y.0 << 256) - (y.1 << 128) - y.2`.
 
 @available(anyAppleOS 26.0, *)
-@usableFromInline
 internal let _cox_direct_pow10: [715 of (UInt128, UInt128)] = [
   (0x8684f57b4eb150850a1f981d74d2d6e6, 0xcdb9a71a6c18b1d1601f9eb5f504929f), // 10**-357 * 2**1441
   (0xa82632da225da4a64ca77e24d2078c9f, 0x812810e1071ede45b82786637245b747), // 10**-356 * 2**1438
@@ -738,7 +737,6 @@ internal let _cox_direct_pow10: [715 of (UInt128, UInt128)] = [
 ]
 
 @available(anyAppleOS 26.0, *)
-@usableFromInline
 internal let _cox_coarse_pow10: [166 of (UInt128, UInt128, UInt128)] = [
   (0xd740992314ad6bb896c34f43a9faced8, 0x48968b0fe02b2d5ac9aae2a35141a0e6, 0xc0ef6d7e42f886a1acd265a0367d11a4), // 10**-5005 * 2**17010
   (0xdb777b3b4103cd8e8c1a9efe537e7257, 0x6ef25eedecc382d0d7f00b44921ac373, 0xcced85757b7c073fb1d2d7906359708d), // 10**-4949 * 2**16824
