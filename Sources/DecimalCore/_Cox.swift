@@ -11,7 +11,6 @@ internal enum _Cox { }
 
 @available(anyAppleOS 26.0, *)
 extension _Cox {
-  @inlinable
   internal static func _reconstruct_pow10(
     _ x: Int
   ) -> (high: UInt128, low: UInt128) {
@@ -57,8 +56,10 @@ extension _Cox {
     return (upper &+ 1, ~lower)
   }
 
-  @inlinable
-  @inline(always)
+  // Deliberately not inlinable: with library evolution enabled, a client could
+  // read these tables only through a getter that returns a copy of the entire
+  // table (23 KB for the larger one) for each entry used.
+  @usableFromInline
   internal static func pow10(_ x: Int) -> (high: UInt128, low: UInt128) {
     if x >= -357 && x <= 357 {
       return unsafe _cox_direct_pow10[unchecked: x &+ 357]
