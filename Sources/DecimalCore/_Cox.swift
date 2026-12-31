@@ -11,6 +11,7 @@ internal enum _Cox { }
 
 @available(anyAppleOS 26.0, *)
 extension _Cox {
+  @usableFromInline
   internal static func _reconstruct_pow10(
     _ x: Int
   ) -> (high: UInt128, low: UInt128) {

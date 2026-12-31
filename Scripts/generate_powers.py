@@ -52,6 +52,7 @@ def swift_array(name, limb_count, rows):
     element = "(" + ", ".join(["UInt128"] * limb_count) + ")"
     lines = [
         "@available(anyAppleOS 26.0, *)",
+        "@usableFromInline",
         f"internal let {name}: [{len(rows)} of {element}] = [",
     ]
     for p, shift, limbs in rows:
