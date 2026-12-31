@@ -129,7 +129,7 @@ extension Decimal128 {
     let isSignMinus = source < (0 as T)
 
     if magnitude.bitWidth < 113 || magnitude < T.Magnitude(UInt128._1e34) {
-      self.init(bitPattern: UInt128(truncatingIfNeeded: magnitude))
+      bitPattern = UInt128(truncatingIfNeeded: magnitude)
       bitPattern |= Self().bitPattern
       if isSignMinus { negate() }
       return

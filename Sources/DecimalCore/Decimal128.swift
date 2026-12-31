@@ -15,6 +15,11 @@ public struct Decimal128: BitwiseCopyable, Sendable {
   /// The bit pattern of the value's binary encoding.
   @inlinable
   public var bitPattern: UInt128 {
+    @storageRestrictions(initializes: _low, _high)
+    @inline(always) init {
+      _low = UInt64(truncatingIfNeeded: newValue)
+      _high = UInt64(truncatingIfNeeded: newValue &>> 64)
+    }
     @inline(always) get { UInt128(_high) &<< 64 | UInt128(_low) }
     @inline(always) set { self = Self(bitPattern: newValue) }
   }
@@ -25,14 +30,13 @@ public struct Decimal128: BitwiseCopyable, Sendable {
   ///   - bitPattern: The binary encoding of a `Decimal128` instance.
   @inline(always)
   public init(bitPattern: UInt128) {
-    _low = UInt64(truncatingIfNeeded: bitPattern)
-    _high = UInt64(truncatingIfNeeded: bitPattern &>> 64)
+    self.bitPattern = bitPattern
   }
 
   /// Creates a new value equal to zero.
   @inline(always)
   public init() {
-    self.init(bitPattern: 6176 &<< 113)
+    bitPattern = 6176 &<< 113
   }
 }
 
@@ -58,9 +62,8 @@ extension Decimal128 {
 
   @inline(always)
   public init(signOf sign: Decimal128, magnitudeOf magnitude: Decimal128) {
-    self.init(
-      bitPattern:
-        (sign.bitPattern & (1 &<< 127)) | (magnitude.bitPattern & (~0 &>> 1)))
+    bitPattern =
+      (sign.bitPattern & (1 &<< 127)) | (magnitude.bitPattern & (~0 &>> 1))
   }
 }
 
@@ -104,11 +107,10 @@ extension Decimal128 {
     combinationBitPattern: UInt,
     trailingSignificandBitPattern: UInt128
   ) {
-    self.init(
-      bitPattern:
-        (UInt128(truncatingIfNeeded: _sign.rawValue) &<< 127)
-        | (UInt128(truncatingIfNeeded: combinationBitPattern & 0x1ffff) &<< 110)
-        | (trailingSignificandBitPattern & (1 &<< 110 &- 1)))
+    bitPattern =
+      (UInt128(truncatingIfNeeded: _sign.rawValue) &<< 127)
+      | (UInt128(truncatingIfNeeded: combinationBitPattern & 0x1ffff) &<< 110)
+      | (trailingSignificandBitPattern & (1 &<< 110 &- 1))
   }
 
   /// The 14-bit encoding of the value's exponent field.
@@ -196,19 +198,16 @@ extension Decimal128 {
     significandBitPattern: UInt128
   ) {
     if (significandBitPattern &>> 113) & 1 == 0 {
-      self.init(
-        bitPattern:
-          (UInt128(truncatingIfNeeded: sign.rawValue) &<< 127)
-          | (UInt128(truncatingIfNeeded: exponentBitPattern & 0x3fff) &<< 113)
-          | (significandBitPattern & (1 &<< 113 &- 1)))
+      bitPattern =
+        (UInt128(truncatingIfNeeded: sign.rawValue) &<< 127)
+        | (UInt128(truncatingIfNeeded: exponentBitPattern & 0x3fff) &<< 113)
+        | (significandBitPattern & (1 &<< 113 &- 1))
     } else {
-      self.init(
-        bitPattern:
-          (UInt128(truncatingIfNeeded: sign.rawValue) &<< 127)
-          | (UInt128(
-              truncatingIfNeeded: (exponentBitPattern & 0x3fff) | 0xc000)
-            &<< 111)
-          | (significandBitPattern & (1 &<< 111 &- 1)))
+      bitPattern =
+        (UInt128(truncatingIfNeeded: sign.rawValue) &<< 127)
+        | (UInt128(
+            truncatingIfNeeded: (exponentBitPattern & 0x3fff) | 0xc000) &<< 111)
+        | (significandBitPattern & (1 &<< 111 &- 1))
     }
   }
 }
@@ -235,7 +234,7 @@ extension Decimal128 {
   @inlinable
   public init(nan payload: UInt128, signaling: Bool) {
     precondition(payload < ._1e33, "NaN payload is not canonically encodable.")
-    self.init(bitPattern: ((signaling ? 0x1f800 : 0x1f000) &<< 110) | payload)
+    bitPattern = ((signaling ? 0x1f800 : 0x1f000) &<< 110) | payload
   }
 
   @inlinable
@@ -849,7 +848,7 @@ extension Decimal128 {
   ///   - binaryEncoding: The binary encoding of a `Decimal128` instance.
   @inline(always)
   public init(binaryEncoding: UInt128) {
-    self.init(bitPattern: binaryEncoding)
+    bitPattern = binaryEncoding
   }
 
   /// The bit pattern of the value's decimal encoding.
@@ -962,10 +961,10 @@ extension Decimal128 {
         //
         // We consider this case separately because we need to clear any
         // extraneous bits for a canonical encoding.
-        self.init(bitPattern: decimalEncoding & (0x3e000 &<< 110))
+        bitPattern = decimalEncoding & (0x3e000 &<< 110)
       } else {
         // NaN.
-        self.init(bitPattern: decimalEncoding & (0x3f800 &<< 110))
+        bitPattern = decimalEncoding & (0x3f800 &<< 110)
         // Decode any NaN payload.
         let payload10 = decimalEncoding & (1 &<< 110 &- 1)
         if payload10 != 0 {
@@ -986,14 +985,14 @@ extension Decimal128 {
       // If we're here, then the leading digit is less than 8.
       c10 |= (decimalEncoding & (7 &<< 122)) &>> 12
       // Again, we'll copy the sign bit and top 2 bits of the exponent en bloc.
-      self.init(bitPattern: decimalEncoding & (0x38000 &<< 110))
+      bitPattern = decimalEncoding & (0x38000 &<< 110)
     } else {
       // Otherwise, the leading digit is 8 or 9,
       // and only its bottom bit is explicitly encoded.
       c10 |= (decimalEncoding & (1 &<< 122)) &>> 12
       c10 |= 1 &<< 113
       // Copy sign bit.
-      self.init(bitPattern: decimalEncoding & (1 &<< 127))
+      bitPattern = decimalEncoding & (1 &<< 127)
       // Shift the top 2 bits of the exponent left by 2.
       bitPattern |= (decimalEncoding & (3 &<< 123)) &<< 2
     }
