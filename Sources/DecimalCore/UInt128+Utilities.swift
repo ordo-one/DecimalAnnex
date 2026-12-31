@@ -55,6 +55,28 @@ extension UInt128 {
       100_000_000_000_000_000_000_000_000_000_000_000_000,    // 38
   ]
 
+  // For use with library evolution from inlinable code, where otherwise
+  // the resilient getter would return the entire inline array by value.
+  // (See also PR#6.)
+#if hasFeature(LibraryEvolution)
+  @usableFromInline
+#else
+  @inlinable
+  @inline(always)
+#endif
+  internal static func _exp10(_ exponent: Int) -> Self { _exp10[exponent] }
+
+#if hasFeature(LibraryEvolution)
+  @usableFromInline
+#else
+  @inlinable
+  @inline(always)
+#endif
+  @unsafe
+  internal static func _exp10(unchecked exponent: Int) -> Self {
+    unsafe _exp10[unchecked: exponent]
+  }
+
   // High halves of powers of ten, starting at `10**39`
   // (i.e., `10**k >> 128` for `k` in `39...69`).
   @usableFromInline
@@ -161,7 +183,7 @@ extension UInt128 {
   internal func _multipliedFullWidth(
     by1e exponent: Int
   ) -> (high: Self, low: Self) {
-    let multiplier: UInt128 = ._exp10[exponent]
+    let multiplier: UInt128 = ._exp10(exponent)
     if exponent <= 19 && self <= 0xffff_ffff_ffff_ffff /* UInt64.max */ {
       let x = UInt64(truncatingIfNeeded: self)
       let y = UInt64(truncatingIfNeeded: multiplier)
@@ -187,7 +209,7 @@ extension UInt128 {
     let q =
       (self &>> 1)._multipliedFullWidth(by: multiplier).high
         &>> (shift &+ exponent &- 1)
-    let r = unsafe self &- q &* ._exp10[unchecked: exponent]
+    let r = unsafe self &- q &* ._exp10(unchecked: exponent)
     return (q, r)
   }
 
@@ -200,7 +222,7 @@ extension UInt128 {
     __quotientAndRemainder(dividingBy1e: exponent)
   }
 
-  @inlinable
+  @usableFromInline
   internal static func _quotientAndRemainder(
     fullWidth dividend: (high: Self, low: Self),
     dividingBy1e exponent: Int
@@ -332,7 +354,7 @@ extension UInt128 {
     // we'll end up trying to compute `10 ** 39` while checking if our estimate
     // is off by one, which results in overflow.
     let estimate = ((19 &* (127 &- (self|1).leadingZeroBitCount)) &>> 6) &+ 1
-    return unsafe self >= ._exp10[unchecked: estimate]
+    return unsafe self >= ._exp10(unchecked: estimate)
       ? estimate
       : estimate &- 1
   }

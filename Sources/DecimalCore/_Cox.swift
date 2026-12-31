@@ -57,9 +57,7 @@ extension _Cox {
     return (upper &+ 1, ~lower)
   }
 
-  // Deliberately not inlinable: with library evolution enabled, a client could
-  // read these tables only through a getter that returns a copy of the entire
-  // table (23 KB for the larger one) for each entry used.
+  // Must not be `@inlinable` with library evolution (PR#6).
   @usableFromInline
   internal static func pow10(_ x: Int) -> (high: UInt128, low: UInt128) {
     if x >= -357 && x <= 357 {
@@ -206,7 +204,7 @@ extension _Cox {
     return (hi &>> scaler.s) | (sticky ? 1 : 0)
   }
 
-  @inlinable
+  @usableFromInline
   internal static func fixed(
     width: Int,
     isSignMinus: Bool,

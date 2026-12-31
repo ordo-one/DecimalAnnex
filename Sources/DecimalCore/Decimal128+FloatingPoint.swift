@@ -36,7 +36,6 @@ extension Decimal128: FloatingPoint {
     return _isSignMinus ? .negativeNormal : .positiveNormal
   }
 
-  @inlinable
   public var nextUp: Decimal128 {
     guard _isFiniteNonzero else {
       if isSignalingNaN {

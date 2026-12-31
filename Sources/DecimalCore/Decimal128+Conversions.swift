@@ -31,7 +31,7 @@ extension FixedWidthInteger {
 
     if unbiasedExponent > 0 && unbiasedExponent <= 38 {
       guard let x =
-        unsafe Magnitude(exactly: UInt128._exp10[unchecked: unbiasedExponent])
+        unsafe Magnitude(exactly: UInt128._exp10(unchecked: unbiasedExponent))
       else { return nil }
       let overflow: Bool
       (magnitude, overflow) = magnitude.multipliedReportingOverflow(by: x)
@@ -40,14 +40,14 @@ extension FixedWidthInteger {
       guard Self.bitWidth > 128 else { return nil }
       var n = unbiasedExponent % 38
       if n != 0 {
-        let x = unsafe Magnitude(UInt128._exp10[unchecked: n])
+        let x = unsafe Magnitude(UInt128._exp10(unchecked: n))
         let overflow: Bool
         (magnitude, overflow) = magnitude.multipliedReportingOverflow(by: x)
         guard !overflow else { return nil }
       }
       // Exponentiation by squaring.
       n = unbiasedExponent / 38
-      var power = unsafe Magnitude(UInt128._exp10[unchecked: 38])
+      var power = unsafe Magnitude(UInt128._exp10(unchecked: 38))
       while n != 0 {
         if n & 1 != 0 {
           let overflow: Bool
@@ -139,7 +139,7 @@ extension Decimal128 {
       var e = 6176 &+ n
       var (q, r) = c._quotientAndRemainder(dividingBy1e: n)
       if r != 0 {
-        let half: UInt128 = unsafe ._exp10[unchecked: n] &>> 1
+        let half: UInt128 = unsafe ._exp10(unchecked: n) &>> 1
         let nextAway = Self._roundsAway(
           isSignMinus: isSignMinus,
           significand: q,
@@ -178,7 +178,7 @@ extension Decimal128 {
     // Build `5**k` from `5**32` using exponentiation by squaring.
     var n = k &>> 5 // `k / 32`.
     var divisor: T.Magnitude = 1
-    var power = T.Magnitude(UInt128._exp10[32] &>> 32) // `5**32`.
+    var power = T.Magnitude(UInt128._exp10(32) &>> 32) // `5**32`.
     while n != 0 {
       if n & 1 != 0 { divisor *= power }
       n &>>= 1

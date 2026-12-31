@@ -386,7 +386,7 @@ extension Decimal128 {
     // We don't need to consider noncanonical representations of zero separately
     // because their significand bit pattern would be necessary greater than the
     // upper limit we're testing for.
-    return unsafe c > 0 && c < UInt128._exp10[unchecked: 33 - Int(e)]
+    return unsafe c > 0 && c < UInt128._exp10(unchecked: 33 - Int(e))
   }
 
   @inlinable
@@ -401,7 +401,7 @@ extension Decimal128 {
       // If the exponent isn't small, the value is normal if it's nonzero.
       return c > 0 && c < ._1e34
     }
-    return unsafe c >= UInt128._exp10[unchecked: 33 - Int(e)] && c < ._1e34
+    return unsafe c >= UInt128._exp10(unchecked: 33 - Int(e)) && c < ._1e34
   }
 
   @inlinable
@@ -607,7 +607,7 @@ internal enum _WeakOrdering: Int8 {
 
 @available(anyAppleOS 26.0, *)
 extension Decimal128: Comparable {
-  @inlinable
+  @usableFromInline
   internal func _compared(to other: Decimal128) -> _WeakOrdering? {
     let lhs = self, rhs = other
 

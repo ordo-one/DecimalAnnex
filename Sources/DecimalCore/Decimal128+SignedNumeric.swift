@@ -117,7 +117,7 @@ extension Decimal128 {
       }
     } else if e > pe {
       let n = min(e &- pe, max(0, 33 &- quo._commonLogarithm))
-      quo &*= unsafe ._exp10[unchecked: n]
+      quo &*= unsafe ._exp10(unchecked: n)
       e &-= n
     }
   }
