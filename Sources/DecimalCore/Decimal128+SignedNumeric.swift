@@ -445,15 +445,34 @@ extension Decimal128: AdditiveArithmetic {
         swap(&c1, &c2)
         swap(&lhs, &rhs)
       }
-      if c1 < ._1e33 {
+      let n = Int(e1 &- e2)
+      if n <= 33, unsafe c1 < ._exp10[unchecked: 34 &- n] {
+        // The integer significand has room to get to `e2`.
+        c1 &*= unsafe ._exp10[unchecked: n]
+        e1 = e2
+      } else if c1 < ._1e33 {
         // Move toward `e2` while the integer significand has room.
-        let shift = min(Int(e1 &- e2), 33 &- c1._commonLogarithm)
+        let shift = 33 &- c1._commonLogarithm
         c1 &*= unsafe ._exp10[unchecked: shift]
         e1 &-= UInt(shift)
       }
     }
 
     if e1 == e2 {
+      // A fast path for significands below 2**62. Purely an optimization.
+      if (c1 | c2) < 1 &<< 62 {
+        let x = Int64(truncatingIfNeeded: c1)
+        let y = Int64(truncatingIfNeeded: c2)
+        let sum =
+          (lhs._isSignMinus ? 0 &- x : x) &+ (rhs._isSignMinus ? 0 &- y : y)
+        if sum != 0 {
+          return Self(
+            sign: sum < 0 ? .minus : .plus,
+            exponentBitPattern: e1,
+            significandBitPattern: UInt128(sum.magnitude))
+        }
+      }
+
       // Compute `c1 + c2` if same sign,
       // or `abs(c1 - c2) = abs(~(~c1 + c2))` if not.
       let mask: UInt128 = lhs._isSignMinus == rhs._isSignMinus ? 0 : .max
