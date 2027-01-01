@@ -1003,21 +1003,3 @@ extension Decimal128 {
     bitPattern |= (c10 != 0) ? _DPD.decode(c10) : 0
   }
 }
-
-@available(anyAppleOS 26.0, *)
-extension Decimal128: Codable {
-  public func encode(to encoder: any Encoder) throws {
-    var container = encoder.singleValueContainer()
-    try container.encode(debugDescription)
-  }
-
-  public init(from decoder: any Decoder) throws {
-    let container = try decoder.singleValueContainer()
-    guard let value = try Self(container.decode(String.self)) else {
-      throw DecodingError.dataCorruptedError(
-        in: container,
-        debugDescription: "Invalid string representation of 'Decimal128'.")
-    }
-    self = value
-  }
-}
