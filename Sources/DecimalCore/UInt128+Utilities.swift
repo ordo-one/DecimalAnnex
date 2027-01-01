@@ -215,7 +215,7 @@ extension UInt128 {
 
   // A wrapper for division by constant integer using multiplication and shift
   // that isn't always inlined.
-  @inlinable
+  @usableFromInline
   internal func _quotientAndRemainder(
     dividingBy1e exponent: Int
   ) -> (quotient: Self, remainder: Self) {

@@ -447,22 +447,34 @@ extension Decimal128: AdditiveArithmetic {
       }
       if c1 < ._1e33 {
         // Move toward `e2` while the integer significand has room.
-        let shift = min(Int(e1 &- e2), 33 &- c1._commonLogarithm)
+        let n = Int(e1 &- e2)
+        let shift = unsafe c1 < ._exp10[unchecked: max(0, 34 &- n)]
+          ? n
+          : 33 &- c1._commonLogarithm
         c1 &*= unsafe ._exp10[unchecked: shift]
         e1 &-= UInt(shift)
       }
     }
 
     if e1 == e2 {
-      // Compute `c1 + c2` if same sign,
-      // or `abs(c1 - c2) = abs(~(~c1 + c2))` if not.
-      let mask: UInt128 = lhs._isSignMinus == rhs._isSignMinus ? 0 : .max
-      c1 = ((c1 ^ mask) &+ c2) ^ mask
-      let complement = Int128(bitPattern: c1) < 0
-      if complement { c1 = 0 &- c1 }
-      let isSignMinus = c1 == 0
-        ? rule == .down  // Exact zero. See IEEE 754 §6.3.
-        : lhs._isSignMinus != complement
+      // A fast path for integer significands below `2**62`.
+      // Purely an optimization.
+      if (c1 | c2) < 1 &<< 62 {
+        let x = Int64(truncatingIfNeeded: c1)
+        let y = Int64(truncatingIfNeeded: c2)
+        let sum =
+          (lhs._isSignMinus ? 0 &- x : x) &+ (rhs._isSignMinus ? 0 &- y : y)
+        let isSignMinus = rule == .down ? sum <= 0  : sum < 0 // See IEEE 754 §6.3.
+        let abs = Self(bitPattern: UInt128(e1) &<< 113 | UInt128(sum.magnitude))
+        return isSignMinus ? -abs : abs
+      }
+
+      // Compute the signed sum relative to the sign of `lhs`.
+      let sum = c1 &+ (lhs._isSignMinus == rhs._isSignMinus ? c2 : 0 &- c2)
+      c1 = Int128(bitPattern: sum).magnitude
+      let isSignMinus = sum == 0
+        ? rule == .down // Exact zero. See IEEE 754 §6.3.
+        : (lhs.bitPattern ^ sum) & (1 &<< 127) != 0
       if c1 >= ._1e34 {
         guard e1 < 12287 else {
           return ._overflow(isSignMinus: isSignMinus, rule, &flags)
@@ -562,23 +574,24 @@ extension Decimal128: AdditiveArithmetic {
 
     // Inexact.
     assert(e1 >= 35) // Never tiny.
-    if isSignMinus == rhs._isSignMinus {
-      let nextAway: Bool =
-        switch rule {
-        case .toNearestOrEven, .toNearestOrAwayFromZero:
-          false
-        case .towardZero:
-          false
-        case .awayFromZero:
-          true
-        case .down:
-          isSignMinus
-        case .up:
-          !isSignMinus
-        @unknown default:
-          fatalError("Unknown rounding rule.")
-        }
-      if nextAway {
+    let sameSign = isSignMinus == rhs._isSignMinus
+    let nextAwayOrToward: Bool =
+      switch rule {
+      case .toNearestOrEven, .toNearestOrAwayFromZero:
+        c1 == ._1e33 && n == 35 && c2 > ._1e34 &>> 1 && !sameSign
+      case .towardZero:
+        !sameSign
+      case .awayFromZero:
+        sameSign
+      case .down:
+        rhs._isSignMinus
+      case .up:
+        !rhs._isSignMinus
+      @unknown default:
+        fatalError("Unknown rounding rule.")
+      }
+    if nextAwayOrToward {
+      if sameSign {
         if c1 == ._1e34 &- 1 {
           if e1 == 12287 {
             _raise(.overflowInexact, in: &flags)
@@ -589,24 +602,7 @@ extension Decimal128: AdditiveArithmetic {
         } else {
           c1 &+= 1
         }
-      }
-    } else {
-      let nextToward: Bool =
-        switch rule {
-        case .toNearestOrEven, .toNearestOrAwayFromZero:
-          n == 35 && c1 == ._1e33 && c2 > ._1e34 &>> 1
-        case .towardZero:
-          true
-        case .awayFromZero:
-          false
-        case .down:
-          !isSignMinus
-        case .up:
-          isSignMinus
-        @unknown default:
-          fatalError("Unknown rounding rule.")
-        }
-      if nextToward {
+      } else {
         if c1 == ._1e33 {
           c1 = ._1e34 &- 1
           e1 &-= 1

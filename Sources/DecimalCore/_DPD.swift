@@ -78,7 +78,7 @@ extension _DPD {
       &+ r &* 100 &+ u &* 10 &+ y
   }
 
-  @inlinable
+  @usableFromInline
   internal static func decode(_ significand: UInt128) -> UInt128 {
     precondition(significand < (10 &<< 110))
 
@@ -173,7 +173,7 @@ extension _DPD {
       | ((hnds & 1) &<< 7) | ((tens & 1) &<< 4) | (ones & 1)
   }
 
-  @inlinable
+  @usableFromInline
   internal static func encode(_ significand: UInt128) -> UInt128 {
     precondition(significand <= 9_999_999_999_999_999_999_999_999_999_999_999)
 
