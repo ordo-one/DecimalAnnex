@@ -334,34 +334,21 @@ extension Decimal128: AdditiveArithmetic {
   ) -> Decimal128 {
     // A fast path for certain 'everyday' values. Purely an optimization.
     let lhs = self
-    // See `exponentBitPattern`:
-    let le = Int(truncatingIfNeeded: lhs.bitPattern &>> 113) & 0x3fff
-    let re = Int(truncatingIfNeeded: rhs.bitPattern &>> 113) & 0x3fff
-    let delta = le &- re
-    // See `significandBitPattern`:
-    if (lhs.bitPattern | rhs.bitPattern) & ((1 &<< 113) &- 1) <= 0xffff_ffff
-      && max(le, re) <= 0x2fff // Neither combination field starts `0b11...`.
-      && delta.magnitude <= 9
-    {
-      let x = Int64(UInt32(truncatingIfNeeded: lhs.bitPattern))
-      let y = Int64(UInt32(truncatingIfNeeded: rhs.bitPattern))
-      let x_ = lhs._isSignMinus ? 0 &- x : x
-      let y_ = rhs._isSignMinus ? 0 &- y : y
-      let (hi, lo) = delta < 0 ? (y_, x_) : (x_, y_)
-      let scale = unsafe Int64(
-        truncatingIfNeeded: UInt128._exp10[unchecked: abs(delta)])
-      let sum = hi &* scale &+ lo
-      if sum != 0 {
-        return Self(
-          sign: sum < 0 ? .minus : .plus,
-          exponentBitPattern: UInt(min(le, re)),
-          significandBitPattern: UInt128(sum.magnitude))
-      }
-      let isSignMinus = lhs._isSignMinus == rhs._isSignMinus
-        ? lhs._isSignMinus
-        : rule == .down
-      let abs = Self(bitPattern: UInt128(min(le, re)) &<< 113)
-      return isSignMinus ? -abs : abs
+    if let (x, y) = lhs._alignedMagnitudes(rhs), (x | y) < 1 &<< 62 {
+      let sum =
+        (lhs._isSignMinus ? 0 &- Int64(x) : Int64(x))
+        &+ (rhs._isSignMinus ? 0 &- Int64(y) : Int64(y))
+      let isSignMinus =
+        sum != 0
+        ? sum < 0
+        : lhs._isSignMinus == rhs._isSignMinus
+          ? lhs._isSignMinus
+          : rule == .down // Exact zero. See IEEE 754 §6.3.
+      var result = Decimal128(bitPattern: UInt128(sum.magnitude))
+      result._high =
+        (isSignMinus ? 1 &<< 63 : 0)
+        | min(lhs._high &<< 1, rhs._high &<< 1) &>> 1
+      return result
     }
 
     return _addingSlowPath(rhs, rounding: rule, &flags)

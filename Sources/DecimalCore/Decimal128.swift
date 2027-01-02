@@ -421,11 +421,49 @@ extension Decimal128 {
 }
 
 @available(anyAppleOS 26.0, *)
+extension Decimal128 {
+  /// Whether both values are finite, have the same sign and exponent, and have
+  /// significands of at most 64 bits, so that `_low` alone orders them.
+  @inlinable
+  @inline(always)
+  internal func _differsOnlyInLow(from other: Decimal128) -> Bool {
+    // Shifting out the sign leaves the combination field on top, which starts
+    // `0b11...` for values that are not finite (or not canonical).
+    _high == other._high
+      && _high & 0x1_ffff_ffff_ffff == 0
+      && _high &<< 1 < 0xc000_0000_0000_0000
+  }
+
+  /// The magnitudes of both values as multiples of the same power of ten,
+  /// if both are finite and both multiples fit in 64 bits.
+  @inline(always)
+  internal func _alignedMagnitudes(
+    _ other: Decimal128
+  ) -> (UInt64, UInt64)? {
+    guard (_high | other._high) & 0x1_ffff_ffff_ffff == 0 else { return nil }
+    // See `exponentBitPattern`:
+    let le = Int(truncatingIfNeeded: _high &>> 49) & 0x3fff
+    let re = Int(truncatingIfNeeded: other._high &>> 49) & 0x3fff
+    let delta = le &- re
+    guard max(le, re) <= 0x2fff // Neither combination field starts `0b11...`.
+      && delta.magnitude <= 19
+    else { return nil }
+    let scale = unsafe UInt64(
+      truncatingIfNeeded: UInt128._exp10[unchecked: abs(delta)])
+    let (scaled, overflow) = (delta < 0 ? other._low : _low)
+      .multipliedReportingOverflow(by: scale)
+    guard !overflow else { return nil }
+    return delta < 0 ? (_low, scaled) : (scaled, other._low)
+  }
+}
+
+@available(anyAppleOS 26.0, *)
 extension Decimal128: Equatable {
   @inlinable
   @inline(always)
   public static func == (lhs: Decimal128, rhs: Decimal128) -> Bool {
     // This always-inlined wrapper is somewhat load-bearing for performance.
+    if lhs._differsOnlyInLow(from: rhs) { return lhs._low == rhs._low }
     return lhs._isEqual(to: rhs)
   }
 
@@ -433,28 +471,10 @@ extension Decimal128: Equatable {
   internal func _isEqual(to rhs: Decimal128) -> Bool {
     let lhs = self
 
-    // Fast path comparing signed 64-bit integer significands
-    // at a common exponent when possible. Purely an optimization.
-
-    // See `significandBitPattern`:
-    let lc = lhs.bitPattern & (1 &<< 113 &- 1)
-    let rc = rhs.bitPattern & (1 &<< 113 &- 1)
-    // See `exponentBitPattern`:
-    let le = Int(truncatingIfNeeded: lhs.bitPattern &>> 113) & 0x3fff
-    let re = Int(truncatingIfNeeded: rhs.bitPattern &>> 113) & 0x3fff
-    let delta = le &- re
-    if (lc | rc) <= 0xffff_ffff
-      && max(le, re) <= 0x2fff // Neither combination field starts `0b11...`.
-      && delta.magnitude <= 9
-    {
-      let x = Int64(truncatingIfNeeded: lc)
-      let y = Int64(truncatingIfNeeded: rc)
-      let x_ = lhs._isSignMinus ? 0 &- x : x
-      let y_ = rhs._isSignMinus ? 0 &- y : y
-      let (hi, lo) = delta < 0 ? (y_, x_) : (x_, y_)
-      let scale = unsafe Int64(
-        truncatingIfNeeded: UInt128._exp10[unchecked: abs(delta)])
-      return hi &* scale == lo
+    // Fast path comparing 64-bit integer significands at a common exponent
+    // when possible. Purely an optimization.
+    if let (x, y) = lhs._alignedMagnitudes(rhs) {
+      return x == y && (lhs._isSignMinus == rhs._isSignMinus || x == 0)
     }
 
     return _isEqualToSlowPath(rhs)
@@ -701,6 +721,9 @@ extension Decimal128: Comparable {
   @inline(always)
   public static func < (lhs: Decimal128, rhs: Decimal128) -> Bool {
     // This always-inlined wrapper is somewhat load-bearing for performance.
+    if lhs._differsOnlyInLow(from: rhs) {
+      return lhs._isSignMinus ? lhs._low > rhs._low : lhs._low < rhs._low
+    }
     return lhs._isLess(than: rhs)
   }
 
@@ -708,29 +731,13 @@ extension Decimal128: Comparable {
   internal func _isLess(than rhs: Decimal128) -> Bool {
     let lhs = self
 
-    // Fast path comparing signed 64-bit integer significands
-    // at a common exponent when possible. Purely an optimization.
-
-    // See `significandBitPattern`:
-    let lc = lhs.bitPattern & (1 &<< 113 &- 1)
-    let rc = rhs.bitPattern & (1 &<< 113 &- 1)
-    // See `exponentBitPattern`:
-    let le = Int(truncatingIfNeeded: lhs.bitPattern &>> 113) & 0x3fff
-    let re = Int(truncatingIfNeeded: rhs.bitPattern &>> 113) & 0x3fff
-    let delta = le &- re
-    if (lc | rc) <= 0xffff_ffff
-      && max(le, re) <= 0x2fff // Neither combination field starts `0b11...`.
-      && delta.magnitude <= 9
-    {
-      let x = Int64(truncatingIfNeeded: lc)
-      let y = Int64(truncatingIfNeeded: rc)
-      let x_ = lhs._isSignMinus ? 0 &- x : x
-      let y_ = rhs._isSignMinus ? 0 &- y : y
-      let (hi, lo) = delta < 0 ? (y_, x_) : (x_, y_)
-      let scale = unsafe Int64(
-        truncatingIfNeeded: UInt128._exp10[unchecked: abs(delta)])
-      let difference = hi &* scale &- lo
-      return (delta < 0 ? 0 &- difference : difference) < 0
+    // Fast path comparing 64-bit integer significands at a common exponent
+    // when possible. Purely an optimization.
+    if let (x, y) = lhs._alignedMagnitudes(rhs) {
+      if lhs._isSignMinus != rhs._isSignMinus {
+        return lhs._isSignMinus && x | y != 0
+      }
+      return lhs._isSignMinus ? x > y : x < y
     }
 
     return _isLessThanSlowPath(rhs)
